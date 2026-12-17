@@ -11,9 +11,9 @@ I dette eksemplet brukes en **dummy-fil** hvor karakterene er delt inn i to hove
 Programmet er utviklet i henhold til oppgavetekstens innholdskrav og tilfredsstiller følgende:  
 
 - **📂 Arrays** – Lagrede karakterer fordelt på to hovedtemaer (grunnleggende/avansert).  
-- **🧮 Vektoriserte beregninger** – Beregning av gjennomsnitt og medianverdier i arrays.  
+- **🧮 Vektoriserte beregninger** – Beregning av gjennomsnitt og standardavvik i arrays.
 - **⚖️ If/else-tester** – If/else-tester for stryk, som må telles separat.  
-- **🔄 For/while-løkker** – For-løkke for å sjekke toppkarakterer, som må telles separat.  
+- **🔄 For/while-løkker** – Toppkarakterer telles separat for hver kategori.
 - **📥 Lese data fra fil** – Leser karakterer fra en Excel-fil.  
 - **📤 Skrive data til fil** – Skriver statistikk (deskriptiv og signifikanstest) til dokument med plot.  
 - **📊 Plotting** – Plotter de to kategoriene og henter informasjon fra forskjellige kolonner basert på brukerinput.  

@@ -1,89 +1,31 @@
 # Gradeanalyzer
-Et program som analyserer to sett med karakterer ved å generere et boksplott, utføre en t-test, vise beskrivende statistikk og sammenfatte resultatene i et Word-dokument. Programmet er utviklet som et verktøy for emneevaluering og ble laget som en semesteroppgave i et grunnleggende Python-kurs ved USN.
 
+Python-verktøy som lager et boksplott og en Word-rapport fra to parede karakterkolonner i Excel. Utviklet som semesteroppgave i et grunnleggende Python-kurs ved USN.
 
+## Kom i gang
 
-# 📊 Karakteranalyse og Automatisert Rapportgenerering  
+Bruk Python 3.11 eller nyere. Klon prosjektet og installer pakkene i et virtuelt miljø:
 
-Dette Python-programmet analyserer karakterdata fra en Excel-fil, genererer statistikk og visualiseringer, utfører en t-test for å undersøke forskjeller mellom to kategorier og lagrer resultatene i en Word-rapport.  
+```sh
+git clone https://github.com/mblystad/Gradeanalyzer.git
+cd Gradeanalyzer
+python -m venv .venv
+```
 
----
+Aktiver miljøet med `source .venv/bin/activate` på macOS/Linux eller `.\.venv\Scripts\Activate.ps1` i Windows PowerShell. Deretter:
 
-## 🚀 Funksjonalitet  
+```sh
+python -m pip install -r requirements.txt
+python main.py dummy.xlsx --columns Grunnleggende Avansert --year 2026
+```
 
-- **📥 Filvalg via GUI** – Brukeren velger en Excel-fil med karakterdata.  
-- **📊 Deskriptiv statistikk** – Beregner gjennomsnitt, standardavvik og antall toppkarakterer.  
-- **⚖️ Signifikanstest (t-test)** – Utfører en paret t-test for å sjekke om forskjellene mellom kategoriene er signifikante.  
-- **📊 Data-visualisering** – Genererer et boxplot av karakterfordelingen.  
-- **📤 Automatisert rapportgenerering** – Skriver analyseresultatene til et Word-dokument.  
+Den medfølgende `dummy.xlsx` inneholder eksempeldata. Kommandoen krever ikke skrivebord, Excel eller Word. Fra et grafisk skrivebord kan du også kjøre `python main.py`, velge fil i dialogen og skrive kolonnenavn og år i terminalen. Den grafiske filvelgeren krever Tk (vanligvis `python3-tk` på Debian/Ubuntu).
 
----
+## Egne data og rapporter
 
-## 🛠️ Teknologier og Biblioteker  
+- Bruk en `.xlsx`-fil. Kolonnene i det første regnearket skal ha overskrift og numeriske heltallskarakterer fra 1 (stryk) til 6 (toppkarakter). La manglende verdier stå tomme.
+- Bruk bare den parede t-testen når hver rad representerer to målinger av samme enhet. Programmet bruker komplette par i testen, men inkluderer enkeltkarakterer i deskriptiv statistikk selv om den andre karakteren på raden mangler. Det beregner ikke testen hvis den mangler datagrunnlag.
+- Programmet lagrer `karakterrapport.docx` og `karakterer.png` under `Output/`. Angi `--output-dir` for å lagre andre steder. Samme mappe og filnavn overskrives ved ny kjøring.
+- Bruk syntetiske data i delte eksempler, og ikke sjekk inn studentdata eller rapporter med personopplysninger.
 
-- **Python**  
-- **pandas** – Databehandling  
-- **matplotlib** – Plotting og visualisering  
-- **SciPy** – Statistiske analyser (t-test)  
-- **spire.doc** – Generering av Word-rapport  
-- **tkinter** – GUI for filvalg
-- **openpyxl** – Håndtering av excelfil i python
-
----
-
-## 🔧 Installasjon  
-
-1. **Klon prosjektet**  
-   ```bash
-   git clone https://github.com/mblystad/Gradeanalyzer.git
-   cd Gradeanalyzer
-   ```
-2. **Installer nødvendige biblioteker**  
-   ```bash
-   pip install pandas matplotlib scipy spire.doc tk openpyxl
-   ```
-3. **Kjør programmet**  
-   ```bash
-   python main.py
-   ```
-
----
-
-## 📖 Brukerveiledning  
-
-1. Start programmet, og velg en Excel-fil med karakterdata.  
-2. Angi de eksakte kolonnenavnene for de to kategoriene som skal sammenlignes.  
-3. Programmet beregner gjennomsnitt, standardavvik, teller stryk og toppkarakterer.  
-4. En t-test utføres for å undersøke om forskjellen mellom gruppene er signifikant.  
-5. Et boxplot genereres og lagres.  
-6. En Word-rapport opprettes automatisk med alle analyseresultatene i output mappen.
-
-**Demo:**
-
-0. Last ned dummy.xls fra github repo, lagre denne lokalt.
-1. Start programmet, og velg dummy.xls som excel fil. Kategoriene i denne er: "Grunnleggende" og " Avansert".  
-2. Angi de eksakte kolonnenavnene (i.e. "Grunnleggende" og " Avansert")  for de to kategoriene som skal sammenlignes.  
-3. Programmet beregner gjennomsnitt, standardavvik, teller stryk og toppkarakterer.  
-4. En t-test utføres for å undersøke om forskjellen mellom gruppene er signifikant.  
-5. Et boxplot genereres og lagres.  
-6. En Word-rapport opprettes automatisk med alle analyseresultatene i output mappen.
-
----
-
-## 🎯 Plan for Videre Utvikling  
-
-- **📊 Flere sammenligningskategorier** – Utvide funksjonaliteten for å analysere mer enn to kategorier samtidig.  
-- **🖥️ Forbedret GUI** – Implementere et mer brukervennlig grensesnitt med Tkinter.  
-- **📈 Ekstra statistiske analyser** – Legge til ANOVA eller andre relevante tester.  
-
----
-
-## 📜 Lisens  
-
-Dette prosjektet er utviklet som en semesteroppgave ved USN og er ment for læringsformål.  
-
----
-
-### ✉️ Kontakt  
-
-Dersom du har spørsmål eller forslag til forbedringer, ta gjerne kontakt!  
+Kjør kontrollene med `python -m unittest discover -s tests -v`.

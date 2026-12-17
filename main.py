@@ -1,135 +1,118 @@
-import os
+import argparse
+from pathlib import Path
+
+import matplotlib
 import pandas as pd
-import matplotlib.pyplot as plt
-from spire.doc import *
-from tkinter import Tk
-from tkinter.filedialog import askopenfilename
+from docx import Document
+from docx.shared import Inches
 from scipy.stats import ttest_rel
 
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 
+def build_report(source, first, second, year, output_dir):
+    source = Path(source)
+    data = pd.read_excel(source, engine="openpyxl")
+    data.columns = data.columns.map(lambda name: str(name).strip())
+    columns = [first.strip(), second.strip()]
+    if columns[0] == columns[1]:
+        raise ValueError("Velg to forskjellige karakterkolonner.")
 
-def sig():
-    ttest = ttest_rel(grade_df[f'{kategori1}'], grade_df[f'{kategori2}'])
-    degrees_freedom = (grade_df.shape[0] - 1)
-    content_paragraph2030 = section.AddParagraph()
-    content_paragraph2030.AppendText("En t-test ble kjørt for å sjekke forskjeller mellomgruppene. ")
-    content_paragraph2030.AppendText(
-        f"T testen er tohalet og basert på parrete verdier (paired sample):\n p= {ttest[1]}, df = {degrees_freedom}")
-    if 0.05 < ttest[1]:
-        content_paragraph2030.AppendText("\nVed alfanivå 0.05 er det ingen signifikant forskjeller.")
+    grades = pd.DataFrame(index=data.index)
+    for name in columns:
+        if list(data.columns).count(name) != 1:
+            raise ValueError(f"Fant ikke én entydig kolonne med tittelen {name!r}.")
+        values = data[name].replace(r"^\s*$", float("nan"), regex=True)
+        numeric = pd.to_numeric(values, errors="coerce")
+        if (values.notna() & ~numeric.isin(range(1, 7))).any():
+            raise ValueError(f"{name}: bruk heltall fra 1 til 6, eller la manglende felt stå tomme.")
+        if not numeric.notna().any():
+            raise ValueError(f"{name}: kolonnen har ingen karakterer.")
+        grades[name] = numeric
+
+    report = Document()
+    report.add_heading(f"Karakterrapport for {year}", 0)
+    report.add_paragraph(f"Kildedokument: {source.name}")
+
+    for name in columns:
+        values = grades[name].dropna()
+        report.add_heading(name, 1)
+        sd = f"{values.std():.2f}" if len(values) >= 2 else "ikke beregnbart"
+        report.add_paragraph(
+            f"Antall: {len(values)}. Gjennomsnitt: {values.mean():.2f}. Standardavvik: {sd}. "
+            f"Antall stryk (1): {int(values.eq(1).sum())}. "
+            f"Antall toppkarakterer (6): {int(values.eq(6).sum())}."
+        )
+
+    report.add_heading("Paret t-test", 1)
+    pairs = grades.dropna()
+    differences = pairs[columns[0]] - pairs[columns[1]]
+    if len(pairs) < 2 or differences.nunique() < 2:
+        report.add_paragraph(
+            f"Testen ble ikke beregnet ({len(pairs)} komplette par). Den krever minst "
+            "to komplette par og variasjon i forskjellene mellom parene."
+        )
     else:
-        content_paragraph2030.AppendText("\nVed alfanivå 0.05 er det en signifikant forskjell mellom de to gruppene.")
+        test = ttest_rel(pairs[columns[0]], pairs[columns[1]])
+        conclusion = "signifikant forskjell" if test.pvalue < 0.05 else "ingen signifikant forskjell"
+        report.add_paragraph(
+            f"Tosidig paret t-test: {len(pairs)} komplette par, df = {len(pairs) - 1}, "
+            f"p = {test.pvalue:.4g}. Ved alfanivå 0,05: {conclusion}."
+        )
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plot_path = output_dir / "karakterer.png"
+    report_path = output_dir / "karakterrapport.docx"
+    figure, axes = plt.subplots(figsize=(7.5, 3.5), layout="constrained")
+    try:
+        grades.plot.box(title=f"Karakterer – {year}", ylim=(0.5, 6.5), ax=axes)
+        figure.savefig(plot_path, dpi=130)
+    finally:
+        plt.close(figure)
+    report.add_picture(str(plot_path), width=Inches(5.7))
+    report.save(report_path)
+    return report_path, plot_path
 
 
-print(
-    "Velkommen til den automatiske rapporten for karakter endring.\nProgrammet skriver automatisk raport med deskriptiv statistikk til to grupper/kategorier av karakterer (f.eks to forskjellige år, arbeidskrav eller kategori av vanskelighet).\nEt boxplot blir så generert basert på karakterene.\nDeretter kjøres en paret t-test for å se etter signifikante forskjeller.\nTil sist lagres rapporten i et word-kompatibelt format, i mappen Output.")
+def main():
+    parser = argparse.ArgumentParser(description="Lag Word-rapport og boksplott fra to parede karakterkolonner.")
+    parser.add_argument("source", nargs="?", type=Path, help="Excel-arbeidsbok (.xlsx)")
+    parser.add_argument("--columns", nargs=2, metavar=("FØRSTE", "ANDRE"))
+    parser.add_argument("--year")
+    parser.add_argument("--output-dir", type=Path, default=Path("Output"))
+    args = parser.parse_args()
 
-input("Trykk en tast for å velge excel fil. ")
-root = Tk()
-filename = askopenfilename()
-file_name, file_extension = os.path.splitext(filename)
+    try:
+        if args.source is None:
+            from tkinter import Tk
+            from tkinter.filedialog import askopenfilename
 
-while file_extension not in (".xlsx", ".xls"):
-    filename = askopenfilename()
-    file_name, file_extension = os.path.splitext(filename)
-else:
-    pass
-
-root.withdraw()
-Tk().quit()
-
-kategori1 = input("Hva er tittelen på første karakter kategori? Bruk ordrett tittel fra kolonnens første celle. ")
-kategori2 = input("Hva er tittelen på andre karakter kategori? Bruk ordrett tittel fra kolonnens første celle. ")
-
-
-
-document = Document()
-
-section = document.AddSection()
-section.PageSetup.Margins.All = 72
-
-grade_df = pd.read_excel(f'{filename}', usecols='A, B')
-
-while kategori1 not in grade_df.columns:
-    kategori1 = input(
-        f"Gjenta tittelen på første karakter kategori. {kategori1} er ikke riktig. Bruk ordrett tittel fra kolonnens tittel celle. ")
-
-while kategori2 not in grade_df.columns:
-    kategori2 = input(
-        f"Gjenta tittelen på andre karakter kategori. {kategori2} er ikke riktig. Bruk ordrett tittel fra kolonnens tittel celle. ")
-
-titleParagraph = section.AddParagraph()
-title = input("Hvilket år gjelder rapporten for.")
-titleParagraph.AppendText(f"Rapport for år {title} - {kategori1} og {kategori2}")
-titleParagraph = titleParagraph.ApplyStyle(BuiltinStyle.Heading1)
-
-content_paragraph2023 = section.AddParagraph()
-content_paragraph2023.AppendText("\n" + f"Karakter er lagret i: {filename}" + "\n")
-
-if 1 in grade_df[f'{kategori1}'].unique():
-
-    stryk_kat1 = True
-    stryk_kat1_count = grade_df[f'{kategori1}'].value_counts().get("1")
-
-else:
-    stryk_kat1_count = 0
-
-    pass
-count6 = 0
-for cell in grade_df[f'{kategori1}']:
-    if cell == 6:
-        count6 += 1
+            root = Tk()
+            root.withdraw()
+            try:
+                filename = askopenfilename(parent=root, filetypes=[("Excel-arbeidsbok", "*.xlsx")])
+            finally:
+                root.destroy()
+            if not filename:
+                return
+            source = Path(filename)
+            columns = args.columns or [input("Første kolonnenavn: "), input("Andre kolonnenavn: ")]
+            year = args.year or input("År for rapporten: ")
+        else:
+            source = args.source
+            columns = args.columns
+            year = args.year
+            if columns is None or year is None:
+                parser.error("Oppgi --columns og --year sammen med en Excel-fil.")
+        if source.suffix.lower() != ".xlsx":
+            parser.error("Bruk en .xlsx-arbeidsbok.")
+        report_path, plot_path = build_report(source, *columns, year, args.output_dir)
+    except Exception as exc:
+        parser.exit(1, f"Kunne ikke lage rapporten: {exc}\n")
+    print(f"Rapport: {report_path.resolve()}\nBoksplott: {plot_path.resolve()}")
 
 
-if 1 in grade_df[f'{kategori2}'].unique():
-
-    stryk_kat2 = True
-    stryk_kat2_count = grade_df[f'{kategori2}'].value_counts().get("1")
-
-else:
-    stryk_kat2_count = 0
-
-    pass
-count6k2 = 0
-for cell in grade_df[f'{kategori2}']:
-    if cell == 6:
-        count6k2 += 1
-
-
-if stryk_kat1_count > 0:
-    content_paragraph2026 = section.AddParagraph()
-    content_paragraph2026.AppendText(
-        "\nDet var totalt " + str(stryk_kat1_count) + f" som ikke besto oppgaver i {kategori1}.")
-else:
-    pass
-
-content_paragraph2024 = section.AddParagraph()
-content_paragraph2024.AppendText(f"\nGjennomsnittskarakter for {kategori1} er: " + str(
-    grade_df[f'{kategori1}'].mean()) + "."+ "\n" + "Standardavvik er " + str(grade_df[f'{kategori1}'].std()) + ".")
-content_paragraph2024.AppendText("\nDet var totalt " + str(count6) + " som fikk toppkarakter.")
-
-content_paragraph2027 = section.AddParagraph()
-content_paragraph2027.AppendText(f"\nGjennomsnittskarakter for {kategori2} er: " + str(
-    grade_df[f'{kategori2}'].mean()) + "."+ "\n" + "Standardavvik er " + str(grade_df['Avansert'].std()) + ".")
-content_paragraph2027.AppendText("\nDet var totalt " + str(count6k2) + " som fikk toppkarakter.")
-
-if stryk_kat2_count > 0:
-    content_paragraph2027.AppendText(
-        "\nDet var totalt " + str(stryk_kat2_count) + f" som ikke besto oppgaver i {kategori2}.")
-else:
-    pass
-
-plt.rcParams["figure.figsize"] = [7.50, 3.50]
-plt.rcParams["figure.autolayout"] = True
-boxplot2024 = grade_df[[f'{kategori1}', f'{kategori2}']].plot(kind='box', title='2024 Karakterer')
-plt.savefig(f'{title} -karakterer.png')
-
-content_paragraph2029 = section.AddParagraph()
-image2023 = content_paragraph2029.AppendPicture(f'{title} -karakterer.png')
-image2023.Width = 200
-image2023.Height = 200
-image2023.TextWrappingStyle = TextWrappingStyle.Inline
-
-sig()
-document.SaveToFile(f"Output/Karakterer for år {title} -{kategori1} og {kategori2} .docx", FileFormat.Docx2019)
+if __name__ == "__main__":
+    main()
